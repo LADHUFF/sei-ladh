@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LADH · Sistema interno</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{--g:#04301c;--g2:#0b4a2b;--o:#fdb241;--bg:#edf2ec;--t:#0d2217;--m:#5a6d61}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--g);color:#fff;padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header b{color:var(--o);font-size:20px}header .sp{flex:1}header small{color:#9bb8a6}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 20px;background:var(--g2)}
+nav button{background:transparent;color:#fff;border:1px solid #ffffff33;border-radius:9px;padding:8px 14px;cursor:pointer;font:inherit}
+nav button.on{background:var(--o);color:#04301c;border-color:var(--o);font-weight:700}
+main{max-width:1000px;margin:20px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #d5dfd7;border-radius:14px;padding:18px;margin-bottom:16px}
+h2{margin:0 0 12px}input,select{font:inherit;padding:9px 11px;border:1px solid #b9c7bd;border-radius:9px;width:100%}
+input,select{color:#0d2217!important;background:#fff!important;-webkit-text-fill-color:#0d2217;caret-color:#0d2217;pointer-events:auto}
+label{display:block;font-size:13px;color:var(--m);margin:8px 0 3px}
+button.b{background:var(--g);color:#fff;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;font:inherit;font-weight:600}
+button.b.o{background:var(--o);color:#04301c}button.b.s{background:#e3ebe5;color:var(--t)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e3ebe5;vertical-align:top}
+th{color:var(--m);font-size:12px;text-transform:uppercase}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:#e3ebe5}
+.tag.Ativo{background:#c9f0d6;color:#0a5a2a}.tag.Desligado,.tag.Suspenso,.tag.Inativo{background:#f8d4d4;color:#8a1c1c}
+.msg{padding:10px 14px;border-radius:9px;margin-bottom:12px;background:#fff3d6}.msg.err{background:#f8d4d4}
+.cart{width:340px;max-width:100%;border-radius:16px;background:linear-gradient(135deg,#04301c,#0b4a2b);color:#fff;padding:18px;border:2px solid var(--o)}
+.cart h3{margin:0;color:var(--o);font-size:13px;letter-spacing:.8px}.cart .n{font-size:20px;font-weight:700;margin:10px 0 2px}
+.cart .qr{background:#fff;border-radius:8px;padding:6px;display:inline-block;margin-top:10px}
+.big{font-size:22px;font-weight:700}.ok{color:#0a7a38}.no{color:#a21c1c}
+@media print{header,nav,.noprint{display:none}body{background:#fff}}
+</style></head><body>
+<header><div><b>LADH</b> <small>Sistema interno</small></div><div class="sp"></div><div id="quem"></div><button class="b o" id="sair" style="display:none">Sair</button></header>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+// ====== COLE AQUI OS DOIS DADOS DO SUPABASE (somente a chave PÚBLICA "publishable/anon") ======
+const SUPABASE_URL="https://mtxmrbhxnlgahituwdia.supabase.co";
+const SUPABASE_KEY="sb_publishable_lDN5QAr1MrsQ-RKkJxyRRA_CnFxUHyN";
+// ==================================================================================
+const NIVEIS={1:"Agente interno",2:"Membro",3:"Coordenador",4:"Diretoria",5:"Presidência / DGEP"};
+const $=s=>document.querySelector(s),app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let sb,eu,aba="contatos";
+const fmt=d=>d?new Date(d+(d.length==10?"T12:00":"")).toLocaleDateString("pt-BR"):"—";
+function aviso(t,e){const d=document.createElement("div");d.className="msg"+(e?" err":"");d.textContent=t;app.prepend(d);setTimeout(()=>d.remove(),6000)}
+function link(c){return location.origin+location.pathname+"?validar="+c}
+
+async function init(){
+  if(SUPABASE_URL.startsWith("COLE")){app.innerHTML='<div class="card">Configuração pendente: cole a Project URL e a chave pública no começo do arquivo.</div>';return}
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const v=new URLSearchParams(location.search).get("validar");
+  if(v)return validar(v);
+  const {data:{session}}=await sb.auth.getSession();
+  session?entrar():login();
+}
+async function validar(c){
+  document.getElementById("nav").style.display="none";
+  const {data,error}=await sb.rpc("validar_carteirinha",{c});
+  const m=data&&data[0];
+  app.innerHTML='<div class="card" style="text-align:center"><h2>Validação de carteirinha</h2>'+(error||!m?'<p class="big no">✗ Carteirinha não encontrada</p>':
+   '<p class="big '+(m.situacao=="Ativo"?"ok":"no")+'">'+(m.situacao=="Ativo"?"✓ Membro ATIVO":"✗ Situação: "+esc(m.situacao))+'</p><p><b>'+esc(m.nome)+'</b><br>'+esc(m.cargo||"Membro")+(m.setor?" · "+esc(m.setor):"")+'<br>Validade: '+fmt(m.validade)+'</p>')+'<small>Liga Acadêmica de Direitos Humanos · UFF</small></div>';
+}
+function login(){
+  $("#nav").innerHTML="";$("#sair").style.display="none";$("#quem").textContent="";
+  app.innerHTML='<div class="card" style="max-width:380px;margin:40px auto"><h2>Entrar</h2><label>E-mail</label><input id="em" type="text" inputmode="email" autocomplete="off" autofocus placeholder="seu e-mail"><label>Senha</label><input id="se" type="password" autocomplete="off" placeholder="sua senha"> <label style="display:inline"><input type="checkbox" id="vs" style="width:auto"> mostrar senha</label><p><button class="b" id="go">Entrar</button></p><small>Acesso apenas para membros autorizados. Para criar ou recuperar acesso, fale com a Gestão de Pessoas.</small></div>';
+  $("#vs").onchange=()=>{$("#se").type=$("#vs").checked?"text":"password"};setTimeout(()=>$("#em").focus(),50);
+  $("#go").onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#se").value});error?aviso("E-mail ou senha incorretos.",1):entrar()};
+  $("#se").addEventListener("keydown",e=>{if(e.key==="Enter")$("#go").click()});
+}
+async function entrar(){
+  const {data:{user}}=await sb.auth.getUser();
+  const {data}=await sb.from("perfis").select("*").eq("id",user.id).single();
+  eu=data;
+  if(!eu||!eu.ativo){await sb.auth.signOut();login();return aviso("Seu acesso está inativo.",1)}
+  $("#quem").innerHTML=esc(eu.nome||eu.email)+' <small>· nível '+eu.nivel+' ('+NIVEIS[eu.nivel]+')</small>';
+  $("#sair").style.display="";$("#sair").onclick=async()=>{await sb.auth.signOut();location.reload()};
+  menu();
+}
+function menu(){
+  const t=[["contatos","Contatos"]];
+  if(eu.nivel>=3)t.push(["membros","Membros"]);
+  if(eu.nivel>=4)t.push(["cart","Carteirinhas"],["usuarios","Acessos"],["hist","Histórico"]);
+  $("#nav").innerHTML=t.map(([k,n])=>'<button data-k="'+k+'" class="'+(k==aba?"on":"")+'">'+n+'</button>').join("");
+  $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{aba=b.dataset.k;menu()});
+  ({contatos,membros,cart,usuarios,hist})[aba]();
+}
+async function contatos(){
+  const {data}=await sb.rpc("contatos");
+  app.innerHTML='<div class="card"><h2>Contatos</h2><table><tr><th>Nome</th><th>Setor</th><th>Cargo</th><th>E-mail</th></tr>'+(data||[]).map(m=>'<tr><td>'+esc(m.nome)+'</td><td>'+esc(m.setor)+'</td><td>'+esc(m.cargo)+'</td><td>'+esc(m.email)+'</td></tr>').join("")+'</table></div>';
+}
+async function membros(){
+  const {data}=await sb.from("membros").select("*").order("nome");
+  const ed=eu.nivel>=4;
+  app.innerHTML='<div class="card"><h2>Membros ('+(data||[]).length+')</h2>'+(ed?'<p><button class="b" id="novo">+ Novo membro</button></p>':"")+'<div style="overflow:auto"><table><tr><th>Nome</th><th>Setor / cargo</th><th>Curso</th><th>Situação</th><th>Validade</th>'+(ed?'<th></th>':"")+'</tr>'+(data||[]).map(m=>'<tr><td>'+esc(m.nome)+'<br><small>'+esc(m.email)+'</small></td><td>'+esc(m.setor)+'<br><small>'+esc(m.cargo)+'</small></td><td>'+esc(m.curso)+'</td><td><span class="tag '+m.situacao+'">'+m.situacao+'</span></td><td>'+fmt(m.validade)+'</td>'+(ed?'<td><button class="b s" data-id="'+m.id+'">Editar</button></td>':"")+'</tr>').join("")+'</table></div></div>';
+  if(ed){$("#novo").onclick=()=>form({});app.querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>form(data.find(x=>x.id==b.dataset.id)))}
+}
+function form(m){
+  const f=(k,l,t="text")=>'<div><label>'+l+'</label><input id="f_'+k+'" type="'+t+'" value="'+esc(m[k]||"")+'"></div>';
+  app.innerHTML='<div class="card"><h2>'+(m.id?"Editar":"Novo")+' membro</h2><div class="row">'+f("nome","Nome completo")+f("email","E-mail","email")+f("telefone","Telefone")+f("curso","Curso")+f("matricula","Matrícula")+f("setor","Setor")+f("cargo","Cargo")+f("validade","Validade da carteirinha","date")+'<div><label>Situação</label><select id="f_situacao">'+["Aguardando confirmação","Ativo","Inativo","Suspenso","Desligado"].map(s=>'<option'+((m.situacao||"Aguardando confirmação")==s?" selected":"")+'>'+s+'</option>').join("")+'</select></div></div><p><button class="b" id="sv">Salvar</button> <button class="b s" id="cn">Cancelar</button></p></div>';
+  $("#cn").onclick=membros;
+  $("#sv").onclick=async()=>{const o={};["nome","email","telefone","curso","matricula","setor","cargo","situacao","validade"].forEach(k=>o[k]=$("#f_"+k).value||null);
+    if(!o.nome)return aviso("Informe o nome.",1);
+    const {error}=m.id?await sb.from("membros").update(o).eq("id",m.id):await sb.from("membros").insert(o);
+    error?aviso(error.message,1):membros()};
+}
+async function cart(){
+  const {data}=await sb.from("membros").select("*").order("nome");
+  app.innerHTML='<div class="card noprint"><h2>Carteirinhas</h2><label>Escolha o membro</label><select id="sel">'+(data||[]).map(m=>'<option value="'+m.id+'">'+esc(m.nome)+' — '+m.situacao+'</option>').join("")+'</select><p><button class="b o" id="ver">Gerar carteirinha</button> <button class="b s" onclick="print()">Imprimir</button></p></div><div id="cc"></div>';
+  $("#ver").onclick=()=>{const m=data.find(x=>x.id==$("#sel").value);if(!m)return;
+    const q=qrcode(0,"M");q.addData(link(m.codigo));q.make();
+    $("#cc").innerHTML='<div class="cart"><h3>LIGA ACADÊMICA DE DIREITOS HUMANOS · UFF</h3><div class="n">'+esc(m.nome)+'</div><div>'+esc(m.cargo||"Membro")+(m.setor?" · "+esc(m.setor):"")+'</div><div style="font-size:13px;color:#9bb8a6">Validade: '+fmt(m.validade)+' · '+m.situacao+'</div><div class="qr">'+q.createImgTag(4)+'</div><div style="font-size:11px;color:#9bb8a6">Código '+m.codigo+' — aponte a câmera para validar</div></div>'};
+}
+async function usuarios(){
+  const {data}=await sb.from("perfis").select("*").order("nome");
+  app.innerHTML='<div class="card"><h2>Acessos</h2><p><small>Para criar uma conta nova: painel do Supabase › Authentication › Add user. Ela aparece aqui como nível 1. Só a Presidência concede nível 5.</small></p><div style="overflow:auto"><table><tr><th>Usuário</th><th>Nível</th><th>Ativo</th><th></th></tr>'+(data||[]).map(u=>'<tr><td><input data-n="'+u.id+'" value="'+esc(u.nome)+'"><small>'+esc(u.email)+'</small></td><td><select data-l="'+u.id+'">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(u.nivel==n?" selected":"")+'>'+n+' – '+NIVEIS[n]+'</option>').join("")+'</select></td><td><select data-a="'+u.id+'"><option value="true"'+(u.ativo?" selected":"")+'>Sim</option><option value="false"'+(u.ativo?"":" selected")+'>Não</option></select></td><td><button class="b" data-s="'+u.id+'">Salvar</button></td></tr>').join("")+'</table></div></div>';
+  app.querySelectorAll("button[data-s]").forEach(b=>b.onclick=async()=>{const i=b.dataset.s;
+    const {error}=await sb.from("perfis").update({nome:app.querySelector('[data-n="'+i+'"]').value,nivel:+app.querySelector('[data-l="'+i+'"]').value,ativo:app.querySelector('[data-a="'+i+'"]').value=="true"}).eq("id",i);
+    error?aviso(error.message,1):aviso("Salvo.")});
+}
+async function hist(){
+  const {data}=await sb.from("historico").select("*").order("quando",{ascending:false}).limit(200);
+  app.innerHTML='<div class="card"><h2>Histórico de alterações</h2><table><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th></tr>'+(data||[]).map(h=>'<tr><td>'+new Date(h.quando).toLocaleString("pt-BR")+'</td><td>'+esc(h.quem_nome)+'</td><td>'+esc(h.acao)+'</td><td>'+esc(h.detalhe)+'</td></tr>').join("")+'</table></div>';
+}
+init();
+</script></body></html>
