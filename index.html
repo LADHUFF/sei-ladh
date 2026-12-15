@@ -3052,7 +3052,7 @@ async function evdAcao(a,id,x){
     const r=await sb.rpc("evd_inscritos",{p_evento:id});if(r.error)return aviso(r.error.message,1);
     const L=r.data||[],old=document.getElementById("pdfv");if(old)old.remove();
     const m=document.createElement("div");m.id="pdfv";
-    m.innerHTML=`<div class="pv-b"><div class="pv-h"><b>${esc(x.nome)} · inscritos (${L.length})</b><button type="button" class="pv-x" id="ei_f">Fechar</button></div><div class="pv-c" style="align-items:stretch;background:#fff"><p><small>CPF parcialmente oculto. Presença e certificados: aba Eventos do menu Geral.</small></p><table><tr><th>Nome</th><th>E-mail</th><th>CPF</th><th>Inscrição</th></tr>${L.map(i=>`<tr><td>${esc(i.nome)}</td><td>${esc(i.email||"")}</td><td>${esc(i.cpf_mask)}</td><td>${new Date(i.criado_em).toLocaleString("pt-BR")}</td></tr>`).join("")||`<tr><td colspan="4"><small>Nenhuma inscrição ainda.</small></td></tr>`}</table></div></div>`;
+    m.innerHTML=`<div class="pv-b"><div class="pv-h"><b>${esc(x.nome)} · inscritos (${L.length})</b><button type="button" class="pv-x" id="ei_f">Fechar</button></div><div class="pv-c" style="align-items:stretch;background:#fff"><p><small>CPF parcialmente oculto. Presença e certificados: aba Eventos do menu Geral.</small></p><table><tr><th>Nome</th><th>Nome social</th><th>E-mail</th><th>CPF</th><th>Inscrição</th></tr>${L.map(i=>`<tr><td>${esc(i.nome)}</td><td>${esc(i.nome_social||"")}</td><td>${esc(i.email||"")}</td><td>${esc(i.cpf_mask)}</td><td>${new Date(i.criado_em).toLocaleString("pt-BR")}</td></tr>`).join("")||`<tr><td colspan="5"><small>Nenhuma inscrição ainda.</small></td></tr>`}</table></div></div>`;
     document.body.appendChild(m);$("#ei_f").onclick=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()};
   }
 }
