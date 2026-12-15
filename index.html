@@ -115,7 +115,7 @@ button.b{padding:12px 16px}.row{grid-template-columns:1fr}
 nav{padding:0 8px}nav button{padding:13px 12px;font-size:13px}
 }
 @media print{.foot,.hello,header,nav,.noprint,.msg{display:none!important}body{background:#fff}main{margin:0;padding:0;max-width:none}.card{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card.f{width:54mm}.card.v{width:86mm}.cards{gap:6mm}.card2{border:0;padding:0}}
-</style><style>
+.row[hidden]{display:none!important}</style><style>
 .card2{border-radius:10px!important;border:1px solid #dde5df!important;box-shadow:0 1px 2px #0b4a2b12!important;padding:20px!important}
 h2{font-size:13px!important;text-transform:uppercase;letter-spacing:.09em;font-weight:700;border-bottom:1px solid #dde5df!important;padding-bottom:10px!important}
 .hello{border-radius:10px!important;background:var(--g)!important;border-left:5px solid var(--o);box-shadow:none!important;padding:18px 22px!important}
@@ -2910,7 +2910,7 @@ ${corpo}${adm}`;
   dsiAbrir(html);
 }
 /* ---------- Publicações no portal (com autorização da Presidência) ---------- */
-const PUB_TIPOS=["Portaria","Ato normativo","Ofício enviado","Resposta de ofício","Ata de reunião","Relatório"];
+const PUB_TIPOS=["Portaria","Ato normativo","Ofício enviado","Resposta de ofício","Ata de reunião","Relatório","Jornal EntreLinhas"];
 const PUB_SETORES=[["pres","Presidência"],["vice","Vice-Presidência"],["cgab","Chefia de Gabinete"],["seger","Secretaria-Geral"],["ccom","Coordenação de Comunicação Social"],["coad","Coordenação Administrativa"],["dag","Divisão de Arquivos de Gestão"],["dca","Divisão Central de Atendimento"],["coaf","Coordenação Administrativa de Finanças"],["corc","Coordenação de Órgãos Colegiados"],["digep","Diretoria de Gestão de Pessoas"],["arcp","Área de Cadastro Pessoal"],["apdis","Área de Procedimento Disciplinar"],["dsi","Divisão de Serviço Interno"],["dien","Diretoria de Ensino"],["dipe","Diretoria de Pesquisa"],["diex","Diretoria de Extensão"],["dieve","Diretoria de Eventos"],["dicer","Divisão de Certificados"],["cia","Comissão de Inclusão e Acessibilidade"],["confis","Conselho Fiscal"],["cprof","Conselho de Professores"],["celei","Conselho Eleitoral"]];
 const PUB_ST={pendente:"Aguardando autorização",publicada:"Publicada no portal",recusada:"Recusada",retirada:"Retirada do portal",cancelada:"Cancelada"};
 const pubUrl=p=>SUPABASE_URL+"/storage/v1/object/public/publico/"+encodeURI(p);
@@ -2930,6 +2930,7 @@ async function publicacoes(){
   app.innerHTML=olá()+`<div class="card2"><h2>Publicar no portal</h2>
    <p><small>O documento só vai ao ar depois que a Presidência autorizar. Envie o PDF já assinado e definitivo, sem CPF, e-mail ou telefone pessoal.</small></p>
    <div class="row"><div><label>Tipo</label><select id="pb_tipo">${PUB_TIPOS.map(t=>`<option>${t}</option>`).join("")}</select></div><div><label>Setor</label><select id="pb_setor">${PUB_SETORES.map(s=>`<option value="${s[0]}">${esc(s[1])}</option>`).join("")}</select></div><div><label>Data do documento</label><input id="pb_data" type="date" value="${hoje}"></div><div><label>Órgão (ex.: P/LADH)</label><input id="pb_org" placeholder="P/LADH"></div></div>
+   <div class="row" id="pb_jn" hidden><div><label>Edição (ex.: nº 12 · 2ª quinzena de março)</label><input id="pb_ed" placeholder="nº 12"></div><div style="flex:2"><label>Resumo da edição (aparece na biblioteca)</label><input id="pb_rs" maxlength="280" placeholder="Principais matérias desta edição"></div></div>
    <label>Título como aparecerá no portal</label><input id="pb_tit" placeholder="Portaria nº 31/2026 – Horas de extensão (versão pública)">
    <label>Arquivo PDF (até 15 MB)</label><input id="pb_arq" type="file" accept="application/pdf">
    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input id="pb_ok" type="checkbox" style="width:auto;margin-top:3px"><span>Confirmo que o PDF está assinado e definitivo e que não expõe CPF, nascimento, telefone, e-mail pessoal ou outros dados pessoais (LGPD).</span></label>
@@ -2937,6 +2938,7 @@ async function publicacoes(){
   ${pode?`<div class="card2"><h2>Aguardando autorização <small>(${pend.length})</small></h2>${pend.length?`<table><tr><th>Documento</th><th>Solicitante</th><th>Situação</th><th></th></tr>${pend.map(linha).join("")}</table>`:`<p><small>Nenhuma publicação pendente.</small></p>`}</div>`:""}
   <div class="card2"><h2>${pode?"Todas as publicações":"Minhas solicitações"}</h2>${L.length?`<table><tr><th>Documento</th><th>Solicitante</th><th>Situação</th><th></th></tr>${(pode?L.filter(x=>x.status!="pendente"):L).map(linha).join("")}</table>`:`<p><small>Nada enviado ainda.</small></p>`}</div>`;
   $("#pb_go").onclick=pubEnviar;
+  $("#pb_tipo").onchange=()=>{const j=$("#pb_tipo").value=="Jornal EntreLinhas";$("#pb_jn").hidden=!j;if(j){$("#pb_setor").value="dipe";$("#pb_org").value=$("#pb_org").value||"DIPE/LADH"}};
   app.querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>pubAcao(b.dataset.a,+b.dataset.id,L.find(x=>x.id==b.dataset.id)));
 }
 async function pubEnviar(){
@@ -2955,7 +2957,7 @@ async function pubEnviar(){
   if(volta.error||!volta.data){await sb.storage.from("pendentes").remove([path]);$("#pb_go").disabled=false;return aviso("Conferência do envio falhou: "+((volta.error&&volta.error.message)||"arquivo não voltou")+".",1)}
   const [h1,h2]=await Promise.all([f.arrayBuffer().then(sha),volta.data.arrayBuffer().then(sha)]);
   if(h1!==h2||volta.data.size!==f.size){await sb.storage.from("pendentes").remove([path]);$("#pb_go").disabled=false;return aviso("O arquivo gravado ficou diferente do original (original "+f.size+" bytes, gravado "+volta.data.size+" bytes). Nada foi enviado. Tente de novo.",1)}
-  const r=await sb.rpc("pub_solicitar",{p_tipo:$("#pb_tipo").value,p_setor:$("#pb_setor").value,p_titulo:t,p_data:$("#pb_data").value,p_orgao:$("#pb_org").value,p_arquivo:path,p_declara:true});
+  const r=await sb.rpc("pub_solicitar",{p_tipo:$("#pb_tipo").value,p_setor:$("#pb_setor").value,p_titulo:t,p_data:$("#pb_data").value,p_orgao:$("#pb_org").value,p_arquivo:path,p_declara:true,p_edicao:$("#pb_ed")?$("#pb_ed").value:null,p_resumo:$("#pb_rs")?$("#pb_rs").value:null});
   if(r.error){await sb.storage.from("pendentes").remove([path]);$("#pb_go").disabled=false;return aviso(r.error.message,1)}
   aviso("Enviado. Aguarda a autorização da Presidência.");publicacoes();
 }
