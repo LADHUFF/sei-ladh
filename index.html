@@ -207,18 +207,24 @@ async function entrar(){
   SET=a.data||[];FUN=b.data||[];
   $("#quem").innerHTML=esc(eu.nome||eu.email)+' <small>· nível '+eu.nivel+' ('+NIVEIS[eu.nivel]+')</small>';
   $("#sair").style.display="";$("#sair").onclick=async()=>{await sb.auth.signOut();location.reload()};
-  await dgCarregaCaixas();menu();
+  await dgCarregaCaixas();
+  try{const lg=await sb.from("ligas_acesso").select("liga_id,papel,ligas(sigla,nome)").eq("ativo",true).eq("email",(eu.email||"").toLowerCase());MINHAS_LIGAS=lg.error?[]:(lg.data||[])}catch(e){MINHAS_LIGAS=[]}
+  if(MINHAS_LIGAS.length&&eu.nivel<3)aba="minhaliga";
+  menu();
 }
 function olá(){return '<div class="hello"><div><h3>Olá, '+esc((eu.nome||eu.email).split(" ")[0])+'!</h3><p>'+(typeof CX!=="undefined"&&CX!=="Geral"&&CX_COR[CX]?"📥 Caixa "+CX+" · "+CX_COR[CX][3]:"Bem-vindo ao sistema interno da LADH/UFF.")+'</p></div><span class="lv">Nível '+eu.nivel+' · '+NIVEIS[eu.nivel]+'</span></div>'}
 function menu(){
   if(typeof CX!=="undefined"&&CX!=="Geral"&&DG_CAIXAS.includes(CX))return cxRota();
-  const t=[["contatos","📇 Contatos"],["docs","📄 Documentos"],["minha","🙋 Minha área"]];
+  const soLiga=MINHAS_LIGAS.length&&eu.nivel<3;
+  const t=soLiga?[["minhaliga","Minha liga"],["minha","🙋 Minha área"]]:[["contatos","📇 Contatos"],["docs","📄 Documentos"],["minha","🙋 Minha área"]];
+  if(MINHAS_LIGAS.length&&!soLiga)t.push(["minhaliga","Minha liga"]);
+  if(soLiga&&!["minhaliga","minha"].includes(aba))aba="minhaliga";
   if(eu.nivel>=3)t.push(["membros","👥 Membros"],["publicacoes","Publicações"]);
   if(eu.nivel>=4)t.push(["eventos","🎓 Eventos"],["cart","🪪 Carteirinhas"],["usuarios","🔑 Acessos"],["hist","🕘 Histórico"]);
   if(eu.nivel>=5)t.push(["codigos","🔢 Códigos"],["backup","💾 Backup"+(bkAtrasado()?" ⚠️":"")]);
   $("#nav").innerHTML=dgSel()+t.map(([k,n])=>'<button data-k="'+k+'" class="'+(k==aba?"on":"")+'">'+n+'</button>').join("");
   $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{aba=b.dataset.k;menu()});dgBindSel();
-  ({contatos,docs,minha,membros,publicacoes,eventos,cart,usuarios,hist,codigos,backup:backupSEI})[aba]();
+  ({contatos,docs,minha,minhaliga:minhaLiga,membros,publicacoes,eventos,cart,usuarios,hist,codigos,backup:backupSEI})[aba]();
 }
 async function contatos(){
   const {data}=await sb.rpc("contatos");
@@ -2726,7 +2732,7 @@ async function backupSEI(){
 }
 
 /* ---------- Caixa da CORC · ligas e órgãos colegiados, horas de extensão ---------- */
-let LG_ABA="lg_lista",LG_SEM=(()=>{const d=new Date();return d.getFullYear()+"."+(d.getMonth()<6?1:2)})();
+let MINHAS_LIGAS=[];let LG_ABA="lg_lista",LG_SEM=(()=>{const d=new Date();return d.getFullYear()+"."+(d.getMonth()<6?1:2)})();
 const lgErro=r=>{app.innerHTML=olá()+`<div class="card2"><p>${esc(r.error.message)}</p><p><small>Rode o arquivo 26-ligas.sql no Supabase.</small></p></div>`};
 function ligasMenu(){
   const t=[["lg_lista","🏛️ Ligas"],["docs","📄 Documentos"]];
@@ -2768,12 +2774,12 @@ async function ligaAbrir(id){
   const tot=lin.reduce((s,z)=>s+z.h.horas,0),cpf=q=>((q.ligas_pessoas_dados||{}).cpf)||"";
   app.innerHTML=olá()+`<div class="card2"><p><button class="b s" id="la_v">← Ligas</button></p><h2>${esc(x.sigla)} <small>${esc(x.vinculo)}</small></h2>
    <p>${esc(x.nome)}<br><b>Relator de horas:</b> ${esc(x.relator_nome||"—")} ${x.relator_cargo?"("+esc(x.relator_cargo)+")":""}${x.relator_email?" · "+esc(x.relator_email):""}${x.presidente?`<br><b>Presidente:</b> ${esc(x.presidente)}`:""}</p>
-   <p><button class="b s" id="la_e">Editar liga</button></p>
+   <p><button class="b s" id="la_e">Editar liga</button></p><div id="la_ac"></div>
    <h3>Horas de extensão · semestre ${esc(LG_SEM)} <small>(${lin.length} pessoa(s), ${tot} h)</small></h3>
    <p><small>Para mudar o semestre, volte à lista de ligas.</small></p>
    <p><button class="b" id="la_i">+ Lançar horas (colar lista)</button> <button class="b s" id="la_t1">📄 Termo — versão pública</button> <button class="b s" id="la_t2">📄 Termo — controle interno</button> <button class="b s" id="la_c">⬇️ CSV para o SIAEX</button></p><p><button class="b s" id="la_g1">📄 Global — público</button> <button class="b s" id="la_g2">📄 Global — interno</button> <button class="b s" id="la_nm">+ Adicionar membro</button> <small>(Global = todos os membros da liga, de todos os semestres)</small></p>
    <div style="overflow:auto"><table><tr><th>Nome</th><th>Matrícula</th><th>Função</th><th>CPF</th><th>Horas</th><th></th></tr>${lin.map(z=>`<tr><td>${esc(z.q.nome)}</td><td class="mono">${esc(z.q.matricula||"—")}</td><td>${esc(z.q.funcao)}</td><td class="mono"><small>${cpf(z.q)?lgMascCpf(cpf(z.q)):"—"}</small></td><td>${z.h.horas}${z.h.excecao?` <span class="tag" style="background:#fff3cd;color:#7a5d00">exceção</span>`:""}</td><td><a href="#" data-x="${z.h.id}"><small>remover</small></a></td></tr>`).join("")||`<tr><td colspan="6"><small>Nenhuma hora lançada neste semestre.</small></td></tr>`}</table></div></div>`;
-  $("#la_v").onclick=ligasLista;$("#la_e").onclick=()=>ligaEditar(x,()=>ligaAbrir(id));
+  $("#la_v").onclick=ligasLista;$("#la_e").onclick=()=>ligaEditar(x,()=>ligaAbrir(id));ligaAcessos(x);
   $("#la_i").onclick=async()=>{
     const v=await padAsk("Lançar horas · "+x.sigla+" · "+LG_SEM,[{k:"t",l:"Uma pessoa por linha: nome;matrícula;cpf;horas",t:"area"},{k:"f",l:"Função das pessoas desta lista",t:"sel",o:["Membro","Presidência","Vice-presidência","Diretoria","Redação"]},{k:"e",l:"Permitir mais de 80 horas (exceção)?",t:"sel",o:["Não","Sim"]}],"Lançar","Pode copiar direto da planilha do relator (colunas nome, matrícula, CPF, horas). Quem já existe é atualizado.");
     if(!v||!v.t)return;const r=await sb.rpc("ligas_importar",{p_liga:id,p_semestre:LG_SEM,p_texto:v.t,p_funcao:v.f,p_excecao:v.e=="Sim"});
@@ -2787,6 +2793,58 @@ async function ligaAbrir(id){
     const r=await sb.from("ligas_pessoas").insert({liga_id:id,nome:v.nome,matricula:v.mat||null,funcao:v.f}).select().single();if(r.error)return aviso(r.error.message.includes("duplicate")?"Essa pessoa já está na liga.":r.error.message,1);
     const c=v.cpf.replace(/\D/g,"");if(c)await sb.from("ligas_pessoas_dados").insert({pessoa_id:r.data.id,cpf:c});ligaAbrir(id)};
   $("#la_c").onclick=()=>{if(!lin.length)return aviso("Não há horas neste semestre.",1);const csv="﻿nome;matricula;cpf;horas;semestre;liga\n"+lin.map(z=>[z.q.nome,z.q.matricula||"",cpf(z.q),z.h.horas,LG_SEM,x.sigla].join(";")).join("\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="horas-"+x.sigla+"-"+LG_SEM+".csv";document.body.appendChild(a);a.click();a.remove()};
+}
+/* ---------- Acesso das ligas: cada presidência cuida só da própria liga ---------- */
+const LGA_PAPEIS=["Presidente","Vice-presidente","Diretor de eventos"],LGA_FUNCOES=["Membro","Presidência","Vice-presidência","Diretoria","Redação"];
+async function ligaAcessos(x){
+  const box=$("#la_ac");if(!box)return;
+  const r=await sb.from("ligas_acesso").select("*").eq("liga_id",x.id).order("papel");
+  if(r.error)return box.innerHTML=`<p><small>${esc(r.error.message)} Se aparecer "does not exist", rode o arquivo 33-acesso-ligas.sql no Supabase.</small></p>`;
+  const L=r.data||[];
+  box.innerHTML=`<h3>Acesso da liga ao sistema <small>(${L.filter(a=>a.ativo).length})</small></h3><p><small>Quem está nesta lista entra em sei.ladh.com.br com o próprio e-mail e vê somente esta liga. Depois de autorizar aqui, crie a conta no painel do Supabase (Authentication › Add user) com exatamente este e-mail, e passe a senha para a pessoa.</small></p>
+   <table><tr><th>Pessoa</th><th>E-mail</th><th>Função</th><th></th></tr>${L.map(a=>`<tr><td>${esc(a.nome||"—")}</td><td>${esc(a.email)}</td><td>${esc(a.papel)}${a.ativo?"":" <span class='tag'>suspenso</span>"}</td><td><a href="#" data-t="${a.id}" data-at="${a.ativo?0:1}"><small>${a.ativo?"suspender":"reativar"}</small></a> · <a href="#" data-r="${a.id}"><small>remover</small></a></td></tr>`).join("")||`<tr><td colspan="4"><small>Ninguém autorizado ainda.</small></td></tr>`}</table>
+   <p><button class="b s" id="la_ad">+ Autorizar e-mail</button></p>`;
+  $("#la_ad").onclick=async()=>{const v=await padAsk("Autorizar acesso · "+x.sigla,[{k:"n",l:"Nome da pessoa",t:"text"},{k:"e",l:"E-mail que ela vai usar para entrar",t:"text"},{k:"p",l:"Função na liga",t:"sel",o:LGA_PAPEIS}],"Autorizar","Use o e-mail que a pessoa realmente acessa, sem espaços. Ela só vê esta liga.");
+    if(!v||!v.e)return;const em=v.e.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return aviso("E-mail inválido.",1);
+    const q=await sb.from("ligas_acesso").insert({liga_id:x.id,email:em,nome:v.n||null,papel:v.p});if(q.error)return aviso(q.error.message.includes("duplicate")?"Esse e-mail já está autorizado nesta liga.":q.error.message,1);aviso("Autorizado.");ligaAcessos(x)};
+  box.querySelectorAll("a[data-t]").forEach(a=>a.onclick=async e=>{e.preventDefault();await sb.from("ligas_acesso").update({ativo:a.dataset.at=="1"}).eq("id",a.dataset.t);ligaAcessos(x)});
+  box.querySelectorAll("a[data-r]").forEach(a=>a.onclick=async e=>{e.preventDefault();if(!confirm("Remover este acesso?"))return;await sb.from("ligas_acesso").delete().eq("id",a.dataset.r);ligaAcessos(x)});
+}
+let LGM_ID=null;
+async function minhaLiga(){
+  const L=MINHAS_LIGAS;
+  if(!L.length)return app.innerHTML=olá()+`<div class="card2"><p>Seu e-mail ainda não está autorizado em nenhuma liga.</p></div>`;
+  if(!LGM_ID||!L.find(l=>l.liga_id==LGM_ID))LGM_ID=L[0].liga_id;
+  return ligaMinha(LGM_ID);
+}
+async function ligaMinha(id){
+  LGM_ID=id;
+  const [l,p,h]=await Promise.all([sb.from("ligas").select("*").eq("id",id).single(),sb.from("ligas_pessoas").select("*,ligas_pessoas_dados(cpf)").eq("liga_id",id).order("nome"),sb.from("ligas_horas").select("*,ligas_pessoas!inner(liga_id)").eq("ligas_pessoas.liga_id",id)]);
+  if(l.error)return app.innerHTML=olá()+`<div class="card2"><p>${esc(l.error.message)}</p></div>`;
+  const x=l.data,P=p.data||[],H=h.data||[],cpf=q=>((q.ligas_pessoas_dados||{}).cpf)||"";
+  const meu=MINHAS_LIGAS.find(a=>a.liga_id==id)||{};
+  const sems=[...new Set(H.map(z=>z.semestre))].sort(),hs=q=>Object.fromEntries(H.filter(z=>z.pessoa_id==q.id).map(z=>[z.semestre,z.horas]));
+  const seletor=MINHAS_LIGAS.length>1?`<p>${MINHAS_LIGAS.map(a=>`<button class="b ${a.liga_id==id?"":"s"}" data-lg="${a.liga_id}">${esc((a.ligas||{}).sigla||"")}</button>`).join(" ")}</p>`:"";
+  app.innerHTML=olá()+`<div class="card2">${seletor}<h2>${esc(x.sigla)} <small>${esc(meu.papel||"")}</small></h2><p>${esc(x.nome)}</p>
+   <p><button class="b" id="lm_n">+ Adicionar membro</button> <button class="b s" id="lm_i">Colar lista de membros</button> <button class="b s" id="lm_g1">Global público</button> <button class="b s" id="lm_g2">Global interno</button></p>
+   <p><small>As horas de extensão são lançadas e ratificadas pela LADH. Aqui você mantém o cadastro dos membros e consulta as horas já ratificadas. O Global público oculta nomes e CPFs; o interno é só para controle da liga e não deve ser divulgado.</small></p>
+   <h3>Membros <small>(${P.length})</small></h3>
+   <div style="overflow:auto"><table><tr><th>Nome</th><th>Matrícula</th><th>Função</th><th>CPF</th>${sems.map(m=>`<th>${esc(m)}</th>`).join("")}<th></th></tr>${P.map(q=>{const z=hs(q);return `<tr><td>${esc(q.nome)}</td><td class="mono">${esc(q.matricula||"—")}</td><td>${esc(q.funcao)}</td><td class="mono"><small>${cpf(q)?lgMascCpf(cpf(q)):"—"}</small></td>${sems.map(m=>`<td style="text-align:center">${z[m]??"—"}</td>`).join("")}<td><a href="#" data-e="${q.id}"><small>editar</small></a></td></tr>`}).join("")||`<tr><td colspan="${5+sems.length}"><small>Nenhum membro cadastrado ainda.</small></td></tr>`}</table></div></div>`;
+  app.querySelectorAll("button[data-lg]").forEach(b=>b.onclick=()=>ligaMinha(+b.dataset.lg));
+  const gl=P.map(q=>({q,cpf:cpf(q),hs:hs(q)}));
+  $("#lm_g1").onclick=()=>ligaGlobal([{liga:x,pessoas:gl}],false);$("#lm_g2").onclick=()=>ligaGlobal([{liga:x,pessoas:gl}],true);
+  $("#lm_n").onclick=async()=>{const v=await padAsk("Adicionar membro · "+x.sigla,[{k:"nome",l:"Nome completo",t:"text"},{k:"mat",l:"Matrícula (UFF)",t:"text"},{k:"cpf",l:"CPF (só números ou com pontos)",t:"text"},{k:"f",l:"Função",t:"sel",o:LGA_FUNCOES}],"Adicionar");if(!v||!v.nome)return;
+    const c=(v.cpf||"").replace(/\D/g,"");if(c&&c.length!=11)return aviso("O CPF precisa ter 11 números.",1);
+    const r=await sb.from("ligas_pessoas").insert({liga_id:id,nome:v.nome.trim(),matricula:(v.mat||"").trim()||null,funcao:v.f}).select().single();if(r.error)return aviso(r.error.message.includes("duplicate")?"Essa pessoa já está na liga.":r.error.message,1);
+    if(c){const d=await sb.from("ligas_pessoas_dados").insert({pessoa_id:r.data.id,cpf:c});if(d.error)aviso("CPF não salvo: "+d.error.message,1)}ligaMinha(id)};
+  $("#lm_i").onclick=async()=>{const v=await padAsk("Colar lista de membros · "+x.sigla,[{k:"t",l:"Uma pessoa por linha: nome;matrícula;cpf",t:"area"},{k:"f",l:"Função das pessoas desta lista",t:"sel",o:LGA_FUNCOES}],"Cadastrar","Pode copiar direto da planilha (colunas nome, matrícula, CPF). O CPF é opcional. Quem já existe é atualizado.");
+    if(!v||!v.t)return;const r=await sb.rpc("lga_importar_membros",{p_liga:id,p_texto:v.t,p_funcao:v.f});if(r.error)return aviso(r.error.message,1);
+    const d=r.data;aviso(d.cadastrados+" cadastrado(s)."+(d.erros.length?" Com erro: "+d.erros.join(" | "):""),d.erros.length>0);ligaMinha(id)};
+  app.querySelectorAll("a[data-e]").forEach(a=>a.onclick=async e=>{e.preventDefault();const q=P.find(z=>z.id==a.dataset.e);
+    const v=await padAsk("Editar membro",[{k:"nome",l:"Nome completo",t:"text",v:q.nome},{k:"mat",l:"Matrícula (UFF)",t:"text",v:q.matricula||""},{k:"cpf",l:"CPF",t:"text",v:cpf(q)},{k:"f",l:"Função",t:"sel",o:LGA_FUNCOES,v:q.funcao}],"Salvar");if(!v||!v.nome)return;
+    const c=(v.cpf||"").replace(/\D/g,"");if(c&&c.length!=11)return aviso("O CPF precisa ter 11 números.",1);
+    const r=await sb.from("ligas_pessoas").update({nome:v.nome.trim(),matricula:(v.mat||"").trim()||null,funcao:v.f}).eq("id",q.id);if(r.error)return aviso(r.error.message,1);
+    if(c){const d=await sb.from("ligas_pessoas_dados").upsert({pessoa_id:q.id,cpf:c});if(d.error)aviso("CPF não salvo: "+d.error.message,1)}ligaMinha(id)});
 }
 /* Global: documento com todos os membros da liga (versão pública mascarada e versão interna completa) */
 function ligaGlobal(G,interno){
