@@ -307,18 +307,18 @@ function membroDesenha(){
     if(r.error)return aviso(r.error.message.replace(/^.*?:\s*/,""),1);aviso("Atualizado.");membroApp()});
 }
 /* DIGEP: quem pode entrar por CPF */
-async function macessoDigep(){
-  const {data,error}=await sb.rpc("membro_acesso_listar");if(error)return app.innerHTML=olá()+'<div class="card2"><p>'+esc(error.message)+'</p></div>';
+async function macessoDigep(box){
+  const {data,error}=await sb.rpc("membro_acesso_listar");if(error)return box.innerHTML='';
   const L=data||[];let q="";
   const nv={1:"Nível 1",2:"Nível 2"};
   const draw=()=>{const f=L.filter(m=>!q||(m.nome||"").toLowerCase().includes(q.toLowerCase()));
-   app.innerHTML=olá()+'<div class="card2"><h2>🔓 Acesso de membros por CPF</h2><p>O membro entra em <b>sei.ladh.com.br</b> pelo botão "Sou membro", só com CPF + PIN, e vê apenas as atividades dele. <b>Nível 1</b> vê só as atividades atribuídas a ele; <b>nível 2</b> também vê (sem mexer) as do setor. Só quem tem CPF e nascimento no cadastro consegue entrar.</p>'
+   box.innerHTML='<div class="card2"><h2>🙋 Membros: acesso por CPF + PIN</h2><p>O membro entra em <b>sei.ladh.com.br</b> pelo botão "Sou membro", só com CPF + PIN, e vê apenas as atividades dele. <b>Nível 1</b> vê só as atividades atribuídas a ele; <b>nível 2</b> também vê (sem mexer) as do setor. Só quem tem CPF e nascimento no cadastro consegue entrar.</p>'
    +'<p><button class="b" id="ma_t">✅ Liberar todos os ativos com cadastro completo (nível 1)</button></p><input id="ma_q" placeholder="Buscar nome…" value="'+esc(q)+'" style="max-width:320px">'
    +'<table><tr><th>Nome</th><th>Setor</th><th>Acesso</th><th>PIN</th><th>Último acesso</th><th></th></tr>'+f.map(m=>'<tr><td>'+esc(m.nome)+(m.cadastro_ok?'':' <small title="Falta CPF ou nascimento no cadastro">⚠</small>')+'</td><td>'+esc(m.setor||"")+'</td><td>'+(m.acesso_nivel?nv[m.acesso_nivel]:'<small>sem acesso</small>')+'</td><td>'+(m.tem_pin?"criado":"—")+'</td><td>'+(m.ultimo_acesso?fmt(m.ultimo_acesso):"—")+'</td><td style="white-space:nowrap"><button class="b s" data-n="1" data-i="'+m.id+'">N1</button> <button class="b s" data-n="2" data-i="'+m.id+'">N2</button> <button class="b s" data-n="0" data-i="'+m.id+'">Tirar</button>'+(m.tem_pin?' <button class="b s" data-r="'+m.id+'">Redefinir PIN</button>':'')+'</td></tr>').join("")+'</table></div>';
-   $("#ma_q").oninput=e=>{q=e.target.value;const p=e.target.selectionStart;draw();const i=$("#ma_q");i.focus();i.setSelectionRange(p,p)};
-   $("#ma_t").onclick=async()=>{if(!confirm("Liberar o acesso (nível 1) a todos os membros ativos que ainda não têm e já têm CPF e nascimento no cadastro?"))return;const r=await sb.rpc("membro_acesso_liberar_todos");r.error?aviso(r.error.message,1):(aviso(r.data+" membro(s) liberado(s)."),macessoDigep())};
-   app.querySelectorAll("button[data-n]").forEach(b=>b.onclick=async()=>{const n=+b.dataset.n;const r=await sb.rpc("membro_acesso_definir",{p_membros:[b.dataset.i],p_nivel:n||null});r.error?aviso(r.error.message,1):macessoDigep()});
-   app.querySelectorAll("button[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("Redefinir o PIN deste membro? Ele vai criar um novo no próximo acesso."))return;const r=await sb.rpc("membro_pin_redefinir",{p_membro:b.dataset.r});r.error?aviso(r.error.message,1):(aviso("PIN redefinido."),macessoDigep())});
+   box.querySelector("#ma_q").oninput=e=>{q=e.target.value;const p=e.target.selectionStart;draw();const i=box.querySelector("#ma_q");i.focus();i.setSelectionRange(p,p)};
+   box.querySelector("#ma_t").onclick=async()=>{if(!confirm("Liberar o acesso (nível 1) a todos os membros ativos que ainda não têm e já têm CPF e nascimento no cadastro?"))return;const r=await sb.rpc("membro_acesso_liberar_todos");r.error?aviso(r.error.message,1):(aviso(r.data+" membro(s) liberado(s)."),usuarios())};
+   box.querySelectorAll("button[data-n]").forEach(b=>b.onclick=async()=>{const n=+b.dataset.n;const r=await sb.rpc("membro_acesso_definir",{p_membros:[b.dataset.i],p_nivel:n||null});r.error?aviso(r.error.message,1):usuarios()});
+   box.querySelectorAll("button[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("Redefinir o PIN deste membro? Ele vai criar um novo no próximo acesso."))return;const r=await sb.rpc("membro_pin_redefinir",{p_membro:b.dataset.r});r.error?aviso(r.error.message,1):(aviso("PIN redefinido."),usuarios())});
   };draw();
 }
 /* ---------- Sininho: avisos dentro do sistema (no lugar do e-mail) ---------- */
@@ -1195,11 +1195,11 @@ function menu(){
   if(!soLiga)t.push(["pastas","📁 Pastas"]);
   if(!soLiga&&JN)t.push(["redacao","✍️ Redação"]);
   if(PODE_REU)t.push(["presenca","✅ Presença"]);
-  if(eu.nivel>=4)t.push(["eventos","🎓 Eventos"],["cart","🪪 Carteirinhas"],["usuarios","🔑 Acessos"],["macesso","🔓 Acesso de membros"],["hist","🕘 Histórico"]);
+  if(eu.nivel>=4)t.push(["eventos","🎓 Eventos"],["cart","🪪 Carteirinhas"],["usuarios","🔑 Acessos"],["hist","🕘 Histórico"]);
   if(eu.nivel>=5)t.push(["censo","📊 Censo"],["codigos","🔢 Códigos"],["backup","💾 Backup"+(bkAtrasado()?" ⚠️":"")]);
   $("#nav").innerHTML=dgSel()+t.map(([k,n])=>'<button data-k="'+k+'" class="'+(k==aba?"on":"")+'">'+n+'</button>').join("");
   $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{aba=b.dataset.k;menu()});dgBindSel();
-  ({redacao,pastas,mcart:minhaCart,ajuda,painel:()=>{PN.escopo=null;return painel()},presenca,contatos,docs,minha,minhaliga:minhaLiga,calendario,membros,publicacoes,jornal:jornalPainel,censo:censoPainel,selecao:selTela,eventos,cart,usuarios,macesso:macessoDigep,hist,codigos,backup:backupSEI})[aba]();
+  ({redacao,pastas,mcart:minhaCart,ajuda,painel:()=>{PN.escopo=null;return painel()},presenca,contatos,docs,minha,minhaliga:minhaLiga,calendario,membros,publicacoes,jornal:jornalPainel,censo:censoPainel,selecao:selTela,eventos,cart,usuarios,hist,codigos,backup:backupSEI})[aba]();
 }
 async function contatos(){
   const {data}=await sb.rpc("contatos");
@@ -1861,12 +1861,13 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("imp"));
 async function usuarios(){
   const {data}=await sb.from("perfis").select("*").order("nome");
   const c5=eu.nivel>=5;
-  app.innerHTML='<div class="card2"><h2>Acessos</h2><p><small>Para criar uma conta nova: painel do Supabase › Authentication › Add user. Ela aparece aqui como nível 1. Só a Presidência concede nível 5 e só o nível 5 preenche o cargo. Depois de mudar uma linha, clique em Salvar.</small></p><div style="overflow:auto"><table><tr><th>Nome</th><th>E-mail</th><th>Cargo</th><th>Nível</th><th>Ativo</th><th></th></tr>'+(data||[]).sort((x,y)=>(x.nome||"").localeCompare(y.nome||"","pt-BR")).map(u=>'<tr><td><input data-n="'+u.id+'" value="'+esc(u.nome)+'"></td><td><small>'+esc(u.email)+'</small></td><td><input data-c="'+u.id+'" value="'+esc(u.cargo||"")+'" placeholder="'+(c5?"ex.: Diretora de Gestão de Pessoas":"—")+'"'+(c5?"":" disabled")+'></td><td><select data-l="'+u.id+'">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(u.nivel==n?" selected":"")+'>'+n+' – '+NIVEIS[n]+'</option>').join("")+'</select></td><td><select data-a="'+u.id+'"><option value="true"'+(u.ativo?" selected":"")+'>Sim</option><option value="false"'+(u.ativo?"":" selected")+'>Não</option></select></td><td><button class="b" data-s="'+u.id+'">Salvar</button></td></tr>').join("")+'</table></div></div>';
+  app.innerHTML='<div class="card2"><h2>🔑 Acessos</h2><p><b>1) Contas com e-mail e senha</b> (diretoria e chefia, que movimentam documentos). <small>Para criar uma conta nova: painel do Supabase › Authentication › Add user. Ela aparece aqui como nível 1. Só a Presidência concede nível 5 e só o nível 5 preenche o cargo. Depois de mudar uma linha, clique em Salvar.</small> Mais abaixo, em <b>2) Membros</b>, ficam os membros que entram só com CPF + PIN.</p><div style="overflow:auto"><table><tr><th>Nome</th><th>E-mail</th><th>Cargo</th><th>Nível</th><th>Ativo</th><th></th></tr>'+(data||[]).sort((x,y)=>(x.nome||"").localeCompare(y.nome||"","pt-BR")).map(u=>'<tr><td><input data-n="'+u.id+'" value="'+esc(u.nome)+'"></td><td><small>'+esc(u.email)+'</small></td><td><input data-c="'+u.id+'" value="'+esc(u.cargo||"")+'" placeholder="'+(c5?"ex.: Diretora de Gestão de Pessoas":"—")+'"'+(c5?"":" disabled")+'></td><td><select data-l="'+u.id+'">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(u.nivel==n?" selected":"")+'>'+n+' – '+NIVEIS[n]+'</option>').join("")+'</select></td><td><select data-a="'+u.id+'"><option value="true"'+(u.ativo?" selected":"")+'>Sim</option><option value="false"'+(u.ativo?"":" selected")+'>Não</option></select></td><td><button class="b" data-s="'+u.id+'">Salvar</button></td></tr>').join("")+'</table></div></div>';
   app.querySelectorAll("button[data-s]").forEach(b=>b.onclick=async()=>{const i=b.dataset.s;
     const campos={nome:app.querySelector('[data-n="'+i+'"]').value,nivel:+app.querySelector('[data-l="'+i+'"]').value,ativo:app.querySelector('[data-a="'+i+'"]').value=="true"};
     if(c5)campos.cargo=app.querySelector('[data-c="'+i+'"]').value.trim()||null;
     const {error}=await sb.from("perfis").update(campos).eq("id",i);
     error?aviso(error.message,1):aviso("Salvo.")});
+  const bx=document.createElement("div");app.appendChild(bx);macessoDigep(bx);
 }
 async function hist(){
   const {data}=await sb.from("historico").select("*").order("quando",{ascending:false}).limit(200);
